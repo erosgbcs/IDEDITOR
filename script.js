@@ -484,9 +484,17 @@ function wireMobileExperience() {
   const symbolBar = document.getElementById('mobileSymbolBar');
   const isSmall = () => window.matchMedia('(max-width: 899px)').matches;
   let currentView = 'editor';
-  const setView = (view) => {
+  const setNavActive = (button) => {
+    nav?.querySelectorAll('button').forEach(b => {
+      const active = b === button;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
+  };
+  const setView = (view, sourceButton) => {
     currentView = view;
     root.dataset.mobileView = view;
+    root.dataset.mobilePanel = '';
     if (view === 'preview') {
       run(); output.classList.add('show');
       panes.classList.add('preview-tab-mode');
@@ -496,21 +504,23 @@ function wireMobileExperience() {
       document.getElementById('editor').style.display = 'block';
       if (activeFile !== 'preview' && editor && models[activeFile]) editor.setModel(models[activeFile]);
     }
-    nav?.querySelectorAll('[data-mobile-view]').forEach(b => b.classList.toggle('active', b.dataset.mobileView === view));
+    setNavActive(sourceButton || nav?.querySelector(`[data-mobile-view="${view}"]`));
     requestAnimationFrame(() => { if (editor) editor.layout(); });
   };
   nav?.addEventListener('click', e => {
-    const viewButton = e.target.closest('[data-mobile-view]');
-    const actionButton = e.target.closest('[data-mobile-action]');
-    if (viewButton) setView(viewButton.dataset.mobileView);
-    if (actionButton) {
-      const action = actionButton.dataset.mobileAction;
-      if (action === 'files') openSidebar();
-      if (action === 'terminal' || action === 'ai') {
-        document.getElementById('bottomPanel').classList.remove('hidden');
-        setActivePanel(action === 'terminal' ? 'terminal' : 'ai');
-        requestAnimationFrame(() => editor && editor.layout());
-      }
+    const button = e.target.closest('button'); if (!button) return;
+    const view = button.dataset.mobileView;
+    const action = button.dataset.mobileAction;
+    if (view) { setView(view, button); return; }
+    if (action === 'files') {
+      root.dataset.mobilePanel = 'files'; setNavActive(button); openSidebar();
+    }
+    if (action === 'terminal' || action === 'ai') {
+      root.dataset.mobilePanel = action;
+      document.getElementById('bottomPanel').classList.remove('hidden');
+      setActivePanel(action === 'terminal' ? 'terminal' : 'ai');
+      setNavActive(button);
+      requestAnimationFrame(() => editor && editor.layout());
     }
   });
   symbolBar?.addEventListener('click', e => {
@@ -529,7 +539,13 @@ function wireMobileExperience() {
     }
   });
   // Keep Monaco correctly sized when the on-screen keyboard opens/closes.
-  const relayout = () => { if (editor) requestAnimationFrame(() => editor.layout()); };
+  const relayout = () => {
+    if (window.visualViewport && isSmall()) {
+      const keyboardOpen = window.visualViewport.height < window.innerHeight * .78;
+      root.dataset.keyboardOpen = String(keyboardOpen);
+    }
+    if (editor) requestAnimationFrame(() => editor.layout());
+  };
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', relayout, {passive:true});
     window.visualViewport.addEventListener('scroll', relayout, {passive:true});

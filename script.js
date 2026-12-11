@@ -524,6 +524,8 @@ function wireMobileExperience() {
     }
   });
   symbolBar?.addEventListener('click', e => {
+    const focusButton = e.target.closest('[data-mobile-focus]');
+    if (focusButton && editor) { editor.focus(); relayout(); return; }
     const button = e.target.closest('[data-symbol]'); if (!button || !editor) return;
     const value = button.dataset.symbol;
     editor.focus();

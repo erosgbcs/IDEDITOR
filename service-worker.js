@@ -1,5 +1,5 @@
 /* IDEDITOR app-shell + runtime asset cache. First-time CDN assets still need internet. */
-const CACHE_NAME = 'ideditor-shell-v3';
+const CACHE_NAME = 'ideditor-shell-v4';
 const APP_SHELL = ['./', './index.html', './style.css', './script.js', './ai-agents.js', './manifest.json', './icon-192x192.png', './icon-512x512.png'];
 const CDN_ASSETS = [
   'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/vs2015.min.css',

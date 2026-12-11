@@ -1,24 +1,18 @@
 {
+  "id": "./",
   "name": "IDEDITOR",
   "short_name": "IDEDITOR",
   "description": "A powerful, serverless code editor with AI and Git integration.",
-  "start_url": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "background_color": "#1e1e1e",
   "theme_color": "#252526",
   "orientation": "any",
+  "categories": ["developer", "productivity", "utilities"],
   "icons": [
-    {
-      "src": "icon-192x192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "icon-512x512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    {"src": "icon-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
   ]
 }

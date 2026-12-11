@@ -456,7 +456,7 @@ function initEditor() {
   });
 
   renderTabs(); renderSidebarFiles();
-  wireFindBar(); wireRun(); wireConsole(); wireClipboard(); wireSettings(); wirePreviewControls(); wireSidebar(); wireMobileActions(); wireTier1Features(); setupSaveFlush(); wireGitUI(); wireProjectsUI(); wireAI();
+  wireFindBar(); wireRun(); wireConsole(); wireClipboard(); wireSettings(); wirePreviewControls(); wireSidebar(); wireMobileActions(); wireMobileExperience(); wireTier1Features(); setupSaveFlush(); wireGitUI(); wireProjectsUI(); wireAI();
   Object.values(models).forEach(m => window.__hookAutoRun && window.__hookAutoRun(m));
 
   editor.addAction({ id: 'custom-open-find', label: 'Find', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyF], run: openFindBar });
@@ -467,9 +467,129 @@ function initEditor() {
   showToast('Loaded ' + projectsData[currentProjectId].name);
 }
 
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(err => console.warn('Offline support unavailable:', err)));
+}
+
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveCurrentProjectFiles(); showToast('Project Saved'); }
 });
+
+function wireMobileExperience() {
+  const root = document.documentElement;
+  const panes = document.getElementById('panes');
+  const output = document.getElementById('outputPane');
+  const editorPane = document.getElementById('editorPane');
+  const nav = document.getElementById('mobileBottomNav');
+  const symbolBar = document.getElementById('mobileSymbolBar');
+  const isSmall = () => window.matchMedia('(max-width: 899px)').matches;
+  let currentView = 'editor';
+  const setView = (view) => {
+    currentView = view;
+    root.dataset.mobileView = view;
+    if (view === 'preview') {
+      run(); output.classList.add('show');
+      panes.classList.add('preview-tab-mode');
+      document.getElementById('editor').style.display = 'none';
+    } else {
+      panes.classList.remove('preview-tab-mode');
+      document.getElementById('editor').style.display = 'block';
+      if (activeFile !== 'preview' && editor && models[activeFile]) editor.setModel(models[activeFile]);
+    }
+    nav?.querySelectorAll('[data-mobile-view]').forEach(b => b.classList.toggle('active', b.dataset.mobileView === view));
+    requestAnimationFrame(() => { if (editor) editor.layout(); });
+  };
+  nav?.addEventListener('click', e => {
+    const viewButton = e.target.closest('[data-mobile-view]');
+    const actionButton = e.target.closest('[data-mobile-action]');
+    if (viewButton) setView(viewButton.dataset.mobileView);
+    if (actionButton) {
+      const action = actionButton.dataset.mobileAction;
+      if (action === 'files') openSidebar();
+      if (action === 'terminal' || action === 'ai') {
+        document.getElementById('bottomPanel').classList.remove('hidden');
+        setActivePanel(action === 'terminal' ? 'terminal' : 'ai');
+        requestAnimationFrame(() => editor && editor.layout());
+      }
+    }
+  });
+  symbolBar?.addEventListener('click', e => {
+    const button = e.target.closest('[data-symbol]'); if (!button || !editor) return;
+    const value = button.dataset.symbol;
+    editor.focus();
+    if (value === '  ') editor.trigger('mobile-symbols', 'tab');
+    else {
+      const selection = editor.getSelection();
+      const pair = ({'{}':['{','}'],'()':['(',')'],'[]':['[',']'],'<':['<','>'],'>':['>',''],';':[';',''],'"':['"','"'],"'":["'","'"],'=>':['=>','']})[value];
+      const text = pair ? pair[0] + (pair[1] ? pair[1] : '') : value;
+      editor.executeEdits('mobile-symbols', [{ range: selection, text, forceMoveMarkers: true }]);
+      if (pair && pair[1]) {
+        const pos = editor.getPosition(); editor.setPosition({lineNumber:pos.lineNumber,column:Math.max(1,pos.column-1)});
+      }
+    }
+  });
+  // Keep Monaco correctly sized when the on-screen keyboard opens/closes.
+  const relayout = () => { if (editor) requestAnimationFrame(() => editor.layout()); };
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', relayout, {passive:true});
+    window.visualViewport.addEventListener('scroll', relayout, {passive:true});
+  }
+  window.addEventListener('resize', relayout, {passive:true});
+  window.addEventListener('orientationchange', () => setTimeout(relayout, 250), {passive:true});
+  if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver(relayout);
+    [editorPane, output, document.getElementById('bottomPanel')].forEach(el => el && observer.observe(el));
+  }
+  // Touch swipe between editor and preview; ignore gestures originating in Monaco/input controls.
+  let startX = 0, startY = 0;
+  panes.addEventListener('touchstart', e => {
+    if (!isSmall() || !e.touches[0] || e.target.closest('input,textarea,button,.monaco-editor,.sidebar')) return;
+    startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+  }, {passive:true});
+  panes.addEventListener('touchend', e => {
+    if (!isSmall() || !e.changedTouches[0] || !startX) return;
+    const dx = e.changedTouches[0].clientX - startX, dy = e.changedTouches[0].clientY - startY;
+    if (Math.abs(dx) > 85 && Math.abs(dx) > Math.abs(dy) * 1.3) setView(dx < 0 ? 'preview' : 'editor');
+    startX = startY = 0;
+  }, {passive:true});
+  // Make the existing horizontal/vertical divider a practical touch resizer.
+  const resizer = document.getElementById('resizer');
+  if (resizer) {
+    let dragging = false;
+    resizer.addEventListener('pointerdown', e => {
+      if (!isSmall() || currentView === 'preview') return;
+      dragging = true; resizer.setPointerCapture?.(e.pointerId); resizer.classList.add('active'); e.preventDefault();
+    });
+    resizer.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const rect = panes.getBoundingClientRect();
+      const percent = Math.max(25, Math.min(75, ((e.clientY - rect.top) / rect.height) * 100));
+      editorPane.style.flex = `0 0 ${percent}%`;
+      relayout();
+    });
+    const stop = () => { dragging = false; resizer.classList.remove('active'); };
+    resizer.addEventListener('pointerup', stop); resizer.addEventListener('pointercancel', stop);
+  }
+  // Resizable bottom panel on mobile via its header drag handle.
+  const panel = document.getElementById('bottomPanel'), panelHead = document.getElementById('consoleHead');
+  if (panel && panelHead) {
+    let panelStartY = 0, panelHeight = 0, resizing = false;
+    panelHead.addEventListener('pointerdown', e => {
+      if (!isSmall() || e.target.closest('button')) return;
+      resizing = true; panelStartY = e.clientY; panelHeight = panel.getBoundingClientRect().height;
+      panelHead.setPointerCapture?.(e.pointerId); e.preventDefault();
+    });
+    panelHead.addEventListener('pointermove', e => {
+      if (!resizing) return;
+      const next = Math.max(120, Math.min(window.innerHeight * .78, panelHeight + panelStartY - e.clientY));
+      panel.style.height = `${next}px`; panel.style.flex = `0 0 ${next}px`; relayout();
+    });
+    ['pointerup','pointercancel'].forEach(type => panelHead.addEventListener(type, () => { resizing = false; }));
+  }
+  // Ensure form controls do not trigger unwanted pinch/zoom and keep font sizes legible.
+  document.querySelectorAll('input,textarea,select').forEach(el => { if (isSmall()) el.style.fontSize = el.style.fontSize || '16px'; });
+  setView('editor');
+}
 
 function wireTier1Features() {
   document.getElementById('btnCmdPalette').addEventListener('click', () => { if (editor) { editor.focus(); setTimeout(() => editor.trigger('', 'editor.action.quickCommand'), 50); }});
@@ -674,7 +794,8 @@ function getPreviewMenu() {
   previewMenuEl.className = 'tab-menu';
   previewMenuEl.innerHTML =
     '<button class="menu-item" data-layout="desktop"><svg viewBox="0 0 24 24" width="14" height="14"><rect x="3" y="4" width="18" height="12" rx="1" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Desktop Layout</span></button>' +
-    '<button class="menu-item" data-layout="mobile"><svg viewBox="0 0 24 24" width="14" height="14"><rect x="7" y="3" width="10" height="18" rx="2" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M11 18h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Mobile Layout</span></button>';
+    '<button class="menu-item" data-layout="mobile"><svg viewBox="0 0 24 24" width="14" height="14"><rect x="7" y="3" width="10" height="18" rx="2" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M11 18h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Mobile Layout</span></button>' +
+    '<button class="menu-item" data-layout="tablet"><span>▭</span><span>Tablet Layout</span></button>';
   document.body.appendChild(previewMenuEl);
   previewMenuEl.addEventListener('click', e => {
     const btn = e.target.closest('[data-layout]'); if (!btn) return;
@@ -700,6 +821,7 @@ function closePreviewMenu() { if (previewMenuEl) previewMenuEl.style.display = '
 function triggerPreview(layout) {
   const outputPane = document.getElementById('outputPane');
   outputPane.classList.toggle('mobile-mode', layout === 'mobile');
+  outputPane.classList.toggle('tablet-mode', layout === 'tablet');
   run();
 }
 

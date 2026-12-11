@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#252526">
   <title>IDEDITOR</title>
    <!-- PWA MANIFEST -->
@@ -323,6 +326,9 @@
           </div>
         </div>
 
+        <div class="mobile-symbol-bar" id="mobileSymbolBar" role="toolbar" aria-label="Coding symbols">
+          <button type="button" data-symbol="  ">Indent</button><button type="button" data-symbol="{}">{ }</button><button type="button" data-symbol="()">( )</button><button type="button" data-symbol="[]">[ ]</button><button type="button" data-symbol="&lt;">&lt;</button><button type="button" data-symbol="&gt;">&gt;</button><button type="button" data-symbol=";">;</button><button type="button" data-symbol="'">'</button><button type="button" data-symbol='"'>"</button><button type="button" data-symbol="=&gt;">=&gt;</button>
+        </div>
         <div class="mobile-actions" id="mobileActions">
           <button class="m-act" data-act="undo" title="Undo" aria-label="Undo">
             <svg viewBox="0 0 24 24" width="20" height="20"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -344,6 +350,13 @@
           </button>
         </div>
 
+        <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Mobile workspace navigation">
+          <button type="button" data-mobile-view="editor" aria-label="Editor" class="active"><span>⌨</span><small>Code</small></button>
+          <button type="button" data-mobile-view="preview" aria-label="Preview"><span>▣</span><small>Preview</small></button>
+          <button type="button" data-mobile-action="files" aria-label="Files"><span>▤</span><small>Files</small></button>
+          <button type="button" data-mobile-action="terminal" aria-label="Terminal"><span>›_</span><small>Terminal</small></button>
+          <button type="button" data-mobile-action="ai" aria-label="AI Assistant"><span>✦</span><small>AI</small></button>
+        </nav>
         <footer class="statusbar">
           <span id="statusFile">index.html</span>
           <span id="statusCursor">Ln 1, Col 1</span>
